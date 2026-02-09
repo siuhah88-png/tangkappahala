@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<title>Tangkap Pahala</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<style>
+body{
+    margin:0;
+    overflow:hidden;
+    background:linear-gradient(#081c2d,#0b2a3d);
+    font-family:Arial,sans-serif;
+}
+
+#game{
+    position:relative;
+    width:100vw;
+    height:100vh;
+}
+
+/* UI */
+#ui{
+    position:absolute;
+    top:10px;
+    left:50%;
+    transform:translateX(-50%);
+    color:white;
+    font-size:18px;
+    z-index:10;
+    text-align:center;
+}
+
+/* PLAYER */
+.player{
+    position:absolute;
+    bottom:20px;
+    left:50%;
+    transform:translateX(-50%);
+    width:110px;
+    height:22px;
+    background:linear-gradient(90deg,#00e5ff,#00bcd4);
+    border-radius:12px;
+    box-shadow:0 0 15px #00e5ff;
+}
+
+/* ITEM */
+.item{
+    position:absolute;
+    top:-60px;
+    width:60px;
+    height:60px;
+    border-radius:50%;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:12px;
+    font-weight:bold;
+    color:white;
+    animation:spin 1s linear infinite;
+}
+
+.pahala{
+    background:radial-gradient(circle,#00ffcc,#00aa88);
+    box-shadow:0 0 15px #00ffcc;
+}
+
+.dosa{
+    background:radial-gradient(circle,#ff4444,#aa0000);
+    box-shadow:0 0 15px #ff4444;
+}
+
+@keyframes spin{
+    from{transform:rotate(0deg);}
+    to{transform:rotate(360deg);}
+}
+
+/* OVERLAY */
+.overlay{
+    position:absolute;
+    inset:0;
+    background:rgba(0,0,0,0.85);
+    color:white;
+    display:flex;
+    flex-direction:column;
+    justify-content:center;
+    align-items:center;
+    z-index:30;
+}
+
+button{
+    margin-top:15px;
+    padding:12px 26px;
+    font-size:18px;
+    border:none;
+    border-radius:8px;
+    background:#00c853;
+    color:white;
+}
+</style>
+</head>
+
+<body>
+
+<div id="game">
+
+    <div id="ui">
+        Skor: <span id="score">0</span> |
+        ❤️ <span id="life">3</span> |
+        🏆 <span id="high">0</span>
+    </div>
+
+    <div class="player" id="player"></div>
+
+    <!-- START -->
+    <div class="overlay" id="start">
+        <h1>✨ Tangkap Pahala ✨</h1>
+        <p>Hindari Dosa</p>
+        <button onclick="startGame()">PLAY START</button>
+    </div>
+
+    <!-- GAME OVER -->
+    <div class="overlay" id="gameover" style="display:none">
+        <h1>☠️ GAME OVER ☠️</h1>
+        <p>Skor: <span id="finalScore">0</span></p>
+        <p>🏆 High Score: <span id="finalHigh">0</span></p>
+        <button onclick="restartGame()">PLAY START</button>
+    </div>
+
+</div>
+
+<!-- SOUND -->
+<audio id="ting">
+  <source src="https://assets.mixkit.co/sfx/preview/mixkit-achievement-bell-600.mp3">
+</audio>
+
+<script>
+const game = document.getElementById("game");
+const player = document.getElementById("player");
+const scoreEl = document.getElementById("score");
+const lifeEl = document.getElementById("life");
+const highEl = document.getElementById("high");
+const ting = document.getElementById("ting");
+
+let score = 0;
+let life = 3;
+let speed = 2;
+let playing = false;
+
+let highScore = localStorage.getItem("highScore") || 0;
+highEl.textContent = highScore;
+
+/* START */
+function startGame(){
+    document.getElementById("start").style.display="none";
+    resetGame();
+    playing = true;
+    spawnItem();
+}
+
+/* RESET */
+function resetGame(){
+    score = 0;
+    life = 3;
+    speed = 2;
+    scoreEl.textContent = score;
+    lifeEl.textContent = life;
+    document.querySelectorAll(".item").forEach(i=>i.remove());
+}
+
+/* SPAWN */
+function spawnItem(){
+    if(!playing) return;
+
+    const item = document.createElement("div");
+    const pahala = Math.random() > 0.3;
+
+    item.className = "item " + (pahala?"pahala":"dosa");
+    item.dataset.type = pahala?"pahala":"dosa";
+    item.textContent = pahala?"PAHALA":"DOSA";
+    item.style.left = Math.random()*(window.innerWidth-60)+"px";
+    game.appendChild(item);
+
+    let fall = setInterval(()=>{
+        item.style.top = item.offsetTop + speed + "px";
+
+        if(checkCollision(item,player)){
+            if(item.dataset.type==="dosa"){
+                life--;
+                lifeEl.textContent = life;
+                item.remove();
+                clearInterval(fall);
+                if(life<=0) gameOver();
+            }else{
+                score++;
+                scoreEl.textContent = score;
+                speed = 2 + score*0.3;
+                ting.currentTime = 0;
+                ting.play();
+                item.remove();
+                clearInterval(fall);
+            }
+        }
+
+        if(item.offsetTop > window.innerHeight){
+            item.remove();
+            clearInterval(fall);
+        }
+    },20);
+
+    setTimeout(spawnItem,900);
+}
+
+/* COLLISION */
+function checkCollision(a,b){
+    return(
+        a.offsetLeft < b.offsetLeft + b.offsetWidth &&
+        a.offsetLeft + a.offsetWidth > b.offsetLeft &&
+        a.offsetTop < b.offsetTop + b.offsetHeight &&
+        a.offsetTop + a.offsetHeight > b.offsetTop
+    );
+}
+
+/* GAME OVER */
+function gameOver(){
+    playing = false;
+
+    if(score > highScore){
+        highScore = score;
+        localStorage.setItem("highScore",highScore);
+    }
+
+    document.getElementById("finalScore").textContent = score;
+    document.getElementById("finalHigh").textContent = highScore;
+    document.getElementById("gameover").style.display="flex";
+}
+
+/* RESTART */
+function restartGame(){
+    document.getElementById("gameover").style.display="none";
+    resetGame();
+    playing = true;
+    spawnItem();
+}
+
+/* CONTROL */
+document.addEventListener("keydown",e=>{
+    let x = player.offsetLeft;
+    if(e.key==="a"||e.key==="A") player.style.left = x-30+"px";
+    if(e.key==="d"||e.key==="D") player.style.left = x+30+"px";
+});
+
+document.addEventListener("touchmove",e=>{
+    player.style.left = e.touches[0].clientX-55+"px";
+});
+</script>
+
+</body>
+  </html>
